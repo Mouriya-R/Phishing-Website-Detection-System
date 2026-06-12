@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Phishing Website Detection</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg:        #090c10;
+      --surface:   #0e1318;
+      --border:    #1c2730;
+      --accent:    #00e5a0;
+      --danger:    #ff4560;
+      --text:      #c8d6e5;
+      --muted:     #506070;
+      --glow-g:    rgba(0, 229, 160, 0.18);
+      --glow-r:    rgba(255, 69, 96,  0.18);
+    }
+
+    html, body {
+      height: 100%;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem 1rem;
+      overflow-x: hidden;
+    }
+
+    /* ── animated grid background ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(var(--border) 1px, transparent 1px),
+        linear-gradient(90deg, var(--border) 1px, transparent 1px);
+      background-size: 48px 48px;
+      opacity: 0.5;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* subtle radial glow at top */
+    body::after {
+      content: '';
+      position: fixed;
+      top: -200px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 700px;
+      height: 500px;
+      background: radial-gradient(ellipse, rgba(0,229,160,0.08) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── card ── */
+    .card {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 580px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2.8rem 2.6rem 2.4rem;
+      box-shadow: 0 0 60px rgba(0,0,0,0.5);
+      animation: fadeUp 0.6s ease both;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(24px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── badge ── */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: 'Space Mono', monospace;
+      font-size: 0.68rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent);
+      border: 1px solid rgba(0,229,160,0.3);
+      border-radius: 4px;
+      padding: 4px 10px;
+      margin-bottom: 1.4rem;
+    }
+
+    .badge-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1;   transform: scale(1);   }
+      50%       { opacity: 0.4; transform: scale(0.7); }
+    }
+
+    /* ── heading ── */
+    h1 {
+      font-size: clamp(1.6rem, 4vw, 2.1rem);
+      font-weight: 800;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+      color: #e8f0f8;
+      margin-bottom: 0.5rem;
+    }
+
+    .subtitle {
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin-bottom: 2rem;
+      font-family: 'Space Mono', monospace;
+    }
+
+    /* ── divider ── */
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin-bottom: 2rem;
+    }
+
+    /* ── form ── */
+    label {
+      display: block;
+      font-size: 0.78rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      font-family: 'Space Mono', monospace;
+      margin-bottom: 0.5rem;
+    }
+
+    .input-wrap {
+      position: relative;
+      margin-bottom: 1.2rem;
+    }
+
+    .input-wrap .icon {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      font-size: 1rem;
+      pointer-events: none;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: 'Space Mono', monospace;
+      font-size: 0.88rem;
+      padding: 0.85rem 1rem 0.85rem 2.6rem;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    input[type="text"]::placeholder {
+      color: var(--muted);
+    }
+
+    input[type="text"]:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(0,229,160,0.1);
+    }
+
+    /* ── button ── */
+    button[type="submit"] {
+      width: 100%;
+      padding: 0.9rem;
+      border: none;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #050a06;
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 0.95rem;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.15s, box-shadow 0.2s;
+      box-shadow: 0 0 18px rgba(0,229,160,0.25);
+    }
+
+    button[type="submit"]:hover {
+      opacity: 0.9;
+      transform: translateY(-1px);
+      box-shadow: 0 0 28px rgba(0,229,160,0.4);
+    }
+
+    button[type="submit"]:active {
+      transform: translateY(0);
+    }
+
+    /* ── result box ── */
+    .result {
+      margin-top: 1.6rem;
+      border-radius: 10px;
+      padding: 1.4rem 1.6rem;
+      display: flex;
+      align-items: flex-start;
+      gap: 1rem;
+      animation: fadeUp 0.5s ease both;
+      border: 1px solid;
+    }
+
+    .result.legitimate {
+      background: rgba(0,229,160,0.06);
+      border-color: rgba(0,229,160,0.3);
+    }
+
+    .result.phishing {
+      background: rgba(255,69,96,0.06);
+      border-color: rgba(255,69,96,0.3);
+    }
+
+    .result-icon {
+      font-size: 1.8rem;
+      flex-shrink: 0;
+      line-height: 1;
+    }
+
+    .result-body {}
+
+    .result-verdict {
+      font-size: 1.1rem;
+      font-weight: 700;
+      margin-bottom: 0.2rem;
+    }
+
+    .legitimate .result-verdict { color: var(--accent); }
+    .phishing   .result-verdict { color: var(--danger); }
+
+    .result-desc {
+      font-size: 0.82rem;
+      font-family: 'Space Mono', monospace;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    /* ── error box ── */
+    .error {
+      margin-top: 1.4rem;
+      background: rgba(255,69,96,0.06);
+      border: 1px solid rgba(255,69,96,0.25);
+      border-radius: 8px;
+      padding: 1rem 1.2rem;
+      font-size: 0.84rem;
+      font-family: 'Space Mono', monospace;
+      color: var(--danger);
+      animation: fadeUp 0.4s ease both;
+    }
+
+    /* ── footer ── */
+    footer {
+      position: relative;
+      z-index: 1;
+      margin-top: 1.6rem;
+      font-size: 0.75rem;
+      font-family: 'Space Mono', monospace;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    footer span { color: var(--accent); }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <div class="badge">
+      <span class="badge-dot"></span>
+      XGBoost Model · Active
+    </div>
+
+    <h1>Phishing Website<br>Detection</h1>
+    <p class="subtitle">ML-powered URL threat analysis</p>
+
+    <div class="divider"></div>
+
+    <form method="POST" action="/">
+      <label for="url">Enter URL to analyze</label>
+      <div class="input-wrap">
+        <span class="icon">🔗</span>
+        <input
+          type="text"
+          id="url"
+          name="url"
+          placeholder="https://example.com"
+          value="{{ url_input }}"
+          autocomplete="off"
+          spellcheck="false"
+        />
+      </div>
+      <button type="submit">Check URL</button>
+    </form>
+
+    {% if error %}
+    <div class="error">⚠ {{ error }}</div>
+    {% endif %}
+
+    {% if result == "legitimate" %}
+    <div class="result legitimate">
+      <div class="result-icon">✅</div>
+      <div class="result-body">
+        <div class="result-verdict">Legitimate Website</div>
+        <div class="result-desc">No phishing indicators detected. This URL appears to be safe based on the trained model.</div>
+      </div>
+    </div>
+    {% elif result == "phishing" %}
+    <div class="result phishing">
+      <div class="result-icon">🚨</div>
+      <div class="result-body">
+        <div class="result-verdict">Phishing Website Detected</div>
+        <div class="result-desc">Warning: This URL shows signs of phishing. Do not enter personal information on this site.</div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <footer>
+    Powered by <span>XGBoost</span> · 86.4% model accuracy
+  </footer>
+
+</body>
+</html>
